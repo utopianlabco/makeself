@@ -11,7 +11,7 @@ VERSION=""
 COMPRESS_OPT="--xz"
 LABEL="TupiTube Desk Installer"
 TARGET_PREFIX_DEFAULT=""
-QT_LIB_DEFAULT="/home/xtingray/Qt5/5.15.2/gcc_64/lib"
+QT_LIB_DEFAULT="/home/xtingray/Qt5/5.15.2/gcc_64"
 FFMPEG_LIB_DEFAULT="/usr/local/ffmpeg/lib"
 QUAZIP_LIB_DEFAULT="/usr/local/quazip/lib"
 LIBSNDFILE_LIB_DEFAULT="/usr/local/libsndfile/lib"
@@ -33,7 +33,7 @@ Options:
   --gzip|--xz|--zstd        Compression mode (default: --xz)
   --target-prefix PATH      Default install prefix used by embedded installer
                             (default: execution-dir/tupitube.desk)
-  --with-qt PATH            Default QT library directory for launcher
+    --with-qt PATH            Qt root path or lib directory (default: /home/xtingray/Qt5/5.15.2/gcc_64)
   --with-ffmpeg PATH        Default FFmpeg library directory for launcher
   --with-quazip PATH        Default QuaZIP library directory for launcher
   --with-libsndfile PATH    Default libsndfile library directory for launcher
@@ -114,10 +114,16 @@ if [ ! -f "$SCRIPT_DIR/install.sh" ]; then
     exit 1
 fi
 
+if [ ! -f "$SCRIPT_DIR/setup" ]; then
+    echo "Missing dependency setup script: $SCRIPT_DIR/setup" >&2
+    exit 1
+fi
+
 WORK_DIR="$SCRIPT_DIR/.work"
 PAYLOAD_DIR="$WORK_DIR/tupitube-desk-installer"
 ROOT_DIR="$PAYLOAD_DIR/root"
 EXTERNAL_LIB_DIR="$ROOT_DIR/lib/external"
+BIN_DIR="$ROOT_DIR/bin"
 QT_PLUGIN_DIR_DEFAULT=""
 QT_PLUGIN_DIR=""
 ARCHIVE_NAME="tupitube-desk-${VERSION}-linux-x64.run"
@@ -146,6 +152,8 @@ cp -a "$SOURCE_PREFIX"/. "$ROOT_DIR"/
 mkdir -p "$EXTERNAL_LIB_DIR"
 cp "$SCRIPT_DIR/install.sh" "$PAYLOAD_DIR/install.sh"
 chmod +x "$PAYLOAD_DIR/install.sh"
+cp "$SCRIPT_DIR/setup" "$PAYLOAD_DIR/setup"
+chmod +x "$PAYLOAD_DIR/setup"
 
 normalize_dir() {
     value="$1"
@@ -177,7 +185,19 @@ FFMPEG_LIB_DEFAULT=$(resolve_path "$FFMPEG_LIB_DEFAULT")
 QUAZIP_LIB_DEFAULT=$(resolve_path "$QUAZIP_LIB_DEFAULT")
 LIBSNDFILE_LIB_DEFAULT=$(resolve_path "$LIBSNDFILE_LIB_DEFAULT")
 
-QT_PLUGIN_DIR_DEFAULT="$(dirname "$QT_LIB_DEFAULT")/plugins"
+if [ -d "$QT_LIB_DEFAULT/lib" ] && [ -d "$QT_LIB_DEFAULT/plugins" ]; then
+    # --with-qt points to Qt root (e.g. .../gcc_64)
+    QT_PLUGIN_DIR_DEFAULT="$QT_LIB_DEFAULT/plugins"
+    QT_LIB_DEFAULT="$QT_LIB_DEFAULT/lib"
+elif [ -d "$QT_LIB_DEFAULT" ] && [ -d "$(dirname "$QT_LIB_DEFAULT")/plugins" ]; then
+    # --with-qt points directly to Qt lib directory
+    QT_PLUGIN_DIR_DEFAULT="$(dirname "$QT_LIB_DEFAULT")/plugins"
+else
+    echo "Unable to resolve Qt plugins directory from --with-qt path: $QT_LIB_DEFAULT" >&2
+    echo "Expected either a Qt root containing lib/ and plugins/, or a Qt lib directory with sibling plugins/." >&2
+    exit 1
+fi
+
 QT_PLUGIN_DIR="$QT_PLUGIN_DIR_DEFAULT"
 
 is_allowed_dep() {
@@ -299,7 +319,7 @@ echo "# Bundled external dependencies" > "$MANIFEST_FILE"
 copy_qt_plugin() {
     rel_path="$1"
     src="$QT_PLUGIN_DIR/$rel_path"
-    dst="$ROOT_DIR/plugins/$rel_path"
+    dst="$BIN_DIR/$rel_path"
 
     if [ ! -f "$src" ]; then
         return
@@ -310,11 +330,40 @@ copy_qt_plugin() {
     echo "$src -> $dst" >> "$MANIFEST_FILE"
 }
 
+copy_qt_plugin_required() {
+    rel_path="$1"
+    src="$QT_PLUGIN_DIR/$rel_path"
+    dst="$BIN_DIR/$rel_path"
+
+    if [ ! -f "$src" ]; then
+        echo "Missing required Qt plugin: $src" >&2
+        exit 1
+    fi
+
+    mkdir -p "$(dirname "$dst")"
+    cp -L "$src" "$dst"
+    echo "$src -> $dst" >> "$MANIFEST_FILE"
+}
+
 if [ -d "$QT_PLUGIN_DIR" ]; then
-    # Required for Linux/X11 startup.
-    copy_qt_plugin "platforms/libqxcb.so"
-    # Common companion plugin used with xcb platform on many systems.
-    copy_qt_plugin "xcbglintegrations/libqxcb-glx-integration.so"
+    # Requested runtime layout in bin/
+    copy_qt_plugin_required "platforms/libqxcb.so"
+
+    copy_qt_plugin_required "imageformats/libqsvg.so"
+    copy_qt_plugin_required "imageformats/libqgif.so"
+    copy_qt_plugin_required "imageformats/libqwbmp.so"
+    copy_qt_plugin_required "imageformats/libqjpeg.so"
+    copy_qt_plugin_required "imageformats/libqtga.so"
+    copy_qt_plugin_required "imageformats/libqtiff.so"
+    copy_qt_plugin_required "imageformats/libqwebp.so"
+    copy_qt_plugin_required "imageformats/libqico.so"
+    copy_qt_plugin_required "imageformats/libqicns.so"
+
+    copy_qt_plugin_required "mediaservice/libgstmediaplayer.so"
+    copy_qt_plugin_required "mediaservice/libgstmediacapture.so"
+    copy_qt_plugin_required "mediaservice/libgstcamerabin.so"
+    copy_qt_plugin_required "mediaservice/libgstaudiodecoder.so"
+    copy_qt_plugin_required "mediaservice/libQDSLRCamera.so"
 fi
 
 find "$ROOT_DIR" -type f \( -perm -111 -o -name "*.so" -o -name "*.so.*" \) > "$QUEUE_FILE"

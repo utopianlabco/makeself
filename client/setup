@@ -1,0 +1,80 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+have_cmd() {
+	command -v "$1" >/dev/null 2>&1
+}
+
+run_as_root() {
+	if [ "${EUID:-$(id -u)}" -eq 0 ]; then
+		"$@"
+	elif have_cmd sudo; then
+		sudo "$@"
+	else
+		echo "Error: sudo is required to install dependencies." >&2
+		return 1
+	fi
+}
+
+install_debian() {
+	echo "Detected Debian/Ubuntu system"
+	run_as_root apt-get --assume-yes update
+	run_as_root apt-get --assume-yes install \
+		zlib1g \
+		gstreamer1.0-plugins-bad \
+		libgstreamer-plugins-bad1.0-0 \
+		libgstreamer-plugins-bad1.0-dev
+}
+
+install_redhat() {
+	local pm
+	if have_cmd dnf; then
+		pm="dnf"
+	elif have_cmd yum; then
+		pm="yum"
+	else
+		echo "Error: Neither dnf nor yum found." >&2
+		return 1
+	fi
+
+	echo "Detected RedHat-compatible system ($pm)"
+	run_as_root "$pm" --assumeyes install \
+		zlib \
+		zlib-devel \
+		libx264 \
+		libx264-devel \
+		gstreamer-plugins-bad \
+		gstreamer-plugins-bad-free-extras \
+		gstreamer1-plugins-bad-free-extras \
+		gstreamer1-plugins-bad-freeworld
+}
+
+install_opensuse() {
+	echo "Detected OpenSUSE system"
+	run_as_root zypper --non-interactive install \
+		zlib \
+		zlib-devel \
+		libx264 \
+		gstreamer-plugins-bad
+}
+
+main() {
+	if have_cmd apt-get || [ -e /etc/debian_version ]; then
+		install_debian
+		return
+	fi
+
+	if [ -e /etc/redhat-release ] || have_cmd dnf || have_cmd yum; then
+		install_redhat
+		return
+	fi
+
+	if [ -e /etc/SuSE-release ] || have_cmd zypper; then
+		install_opensuse
+		return
+	fi
+
+	echo "Warning: Unsupported Linux distribution. Skipping dependency installation." >&2
+}
+
+main "$@"
