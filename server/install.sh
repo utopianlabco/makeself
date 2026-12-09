@@ -109,7 +109,7 @@ export TUPITUBE_EXTERNAL_LIB="$TUPITUBE_HOME/lib/external"
 export TUPITUBE_LIB="$TUPITUBE_HOME/lib/tupitube"
 export TUPITUBE_PLUGIN="$TUPITUBE_HOME/lib/tupitube/plugins"
 export SERVER_LIB="$PREFIX/lib"
-export QT_PLUGIN_PATH="$TUPITUBE_HOME/plugins"
+export QT_PLUGIN_PATH="$PREFIX/bin:$TUPITUBE_HOME/plugins"
 export QT_QPA_PLATFORM_PLUGIN_PATH="$TUPITUBE_HOME/plugins/platforms"
 export LD_LIBRARY_PATH="\${TUPITUBE_EXTERNAL_LIB}:\${TUPITUBE_LIB}:\${TUPITUBE_PLUGIN}:\${SERVER_LIB}:\$LD_LIBRARY_PATH"
 export QT_NO_GLIB="1"
@@ -118,7 +118,7 @@ EOF
 cat >> "$LAUNCHER" <<'EOF'
 BASE=`dirname "$0"`
 
-exec ${BASE}/tupitube.server.bin >& /tmp/debug.log
+exec ${BASE}/tupitube.server.bin
 EOF
 
 chmod 0755 "$LAUNCHER"

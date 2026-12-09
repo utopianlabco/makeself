@@ -107,10 +107,36 @@ ROOT_DIR="$PAYLOAD_DIR/root"
 ARCHIVE_NAME="tupitube-server-${VERSION}-linux-x64.run"
 ARCHIVE_PATH="$OUTPUT_DIR/$ARCHIVE_NAME"
 
+copy_required_plugin() {
+    rel_path="$1"
+    src="$DESK_PREFIX_DEFAULT/bin/$rel_path"
+    dst="$ROOT_DIR/bin/$rel_path"
+
+    if [ ! -f "$src" ]; then
+        echo "Missing required Qt plugin in desk prefix: $src" >&2
+        exit 1
+    fi
+
+    mkdir -p "$(dirname "$dst")"
+    cp -L "$src" "$dst"
+}
+
 rm -rf "$PAYLOAD_DIR"
 mkdir -p "$ROOT_DIR" "$OUTPUT_DIR"
 
 cp -a "$SERVER_PREFIX"/. "$ROOT_DIR"/
+
+# Bundle image format plugins in the server bin layout, mirroring desk runtime layout.
+copy_required_plugin "imageformats/libqsvg.so"
+copy_required_plugin "imageformats/libqgif.so"
+copy_required_plugin "imageformats/libqwbmp.so"
+copy_required_plugin "imageformats/libqjpeg.so"
+copy_required_plugin "imageformats/libqtga.so"
+copy_required_plugin "imageformats/libqtiff.so"
+copy_required_plugin "imageformats/libqwebp.so"
+copy_required_plugin "imageformats/libqico.so"
+copy_required_plugin "imageformats/libqicns.so"
+
 cp "$SCRIPT_DIR/install.sh" "$PAYLOAD_DIR/install.sh"
 chmod +x "$PAYLOAD_DIR/install.sh"
 
