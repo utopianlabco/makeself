@@ -91,6 +91,11 @@ if [ ! -d "$DESK_PREFIX_DEFAULT" ]; then
     exit 1
 fi
 
+if [ ! -d "$DESK_PREFIX_DEFAULT/lib/external" ]; then
+    echo "Missing Desk external runtime directory: $DESK_PREFIX_DEFAULT/lib/external" >&2
+    exit 1
+fi
+
 if [ ! -d "$SERVER_PREFIX" ]; then
     echo "Server prefix does not exist: $SERVER_PREFIX" >&2
     exit 1
@@ -125,6 +130,10 @@ rm -rf "$PAYLOAD_DIR"
 mkdir -p "$ROOT_DIR" "$OUTPUT_DIR"
 
 cp -a "$SERVER_PREFIX"/. "$ROOT_DIR"/
+
+# Bundle Desk external runtime dependencies so the server can run on clean hosts.
+mkdir -p "$ROOT_DIR/lib/external"
+cp -a "$DESK_PREFIX_DEFAULT/lib/external"/. "$ROOT_DIR/lib/external"/
 
 # Bundle image format plugins in the server bin layout, mirroring desk runtime layout.
 copy_required_plugin "imageformats/libqsvg.so"

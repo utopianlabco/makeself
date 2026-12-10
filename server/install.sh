@@ -71,6 +71,11 @@ if [ -z "$TUPITUBE_HOME" ]; then
     TUPITUBE_HOME="$(dirname "$PREFIX")/tupitube.desk"
 fi
 
+HAS_BUNDLED_EXTERNAL="0"
+if [ -d "$SCRIPT_DIR/root/lib/external" ] && [ "$(ls -A "$SCRIPT_DIR/root/lib/external" 2>/dev/null || true)" != "" ]; then
+    HAS_BUNDLED_EXTERNAL="1"
+fi
+
 if [ ! -d "$TUPITUBE_HOME/lib/external" ]; then
     sibling_desk="$(dirname "$PREFIX")/tupitube.desk"
     if [ -d "$sibling_desk/lib/external" ]; then
@@ -78,7 +83,7 @@ if [ ! -d "$TUPITUBE_HOME/lib/external" ]; then
     fi
 fi
 
-if [ ! -d "$TUPITUBE_HOME/lib/external" ]; then
+if [ "$HAS_BUNDLED_EXTERNAL" != "1" ] && [ ! -d "$TUPITUBE_HOME/lib/external" ]; then
     echo "Missing required dependency path: $TUPITUBE_HOME/lib/external" >&2
     echo "Install TupiTube Desk with bundled dependencies first, or pass --with-tupitube <desk path>." >&2
     exit 1
@@ -109,9 +114,10 @@ export TUPITUBE_EXTERNAL_LIB="$TUPITUBE_HOME/lib/external"
 export TUPITUBE_LIB="$TUPITUBE_HOME/lib/tupitube"
 export TUPITUBE_PLUGIN="$TUPITUBE_HOME/lib/tupitube/plugins"
 export SERVER_LIB="$PREFIX/lib"
+export SERVER_EXTERNAL_LIB="$PREFIX/lib/external"
 export QT_PLUGIN_PATH="$PREFIX/bin:$TUPITUBE_HOME/plugins"
 export QT_QPA_PLATFORM_PLUGIN_PATH="$TUPITUBE_HOME/plugins/platforms"
-export LD_LIBRARY_PATH="\${TUPITUBE_EXTERNAL_LIB}:\${TUPITUBE_LIB}:\${TUPITUBE_PLUGIN}:\${SERVER_LIB}:\$LD_LIBRARY_PATH"
+export LD_LIBRARY_PATH="\${SERVER_EXTERNAL_LIB}:\${TUPITUBE_EXTERNAL_LIB}:\${TUPITUBE_LIB}:\${TUPITUBE_PLUGIN}:\${SERVER_LIB}:\${LD_LIBRARY_PATH:-}"
 export QT_NO_GLIB="1"
 EOF
 
