@@ -3,7 +3,7 @@ set -euo pipefail
 
 usage() {
 	cat <<EOF
-Usage: $0 [--client-only|--server-only] [--jobs N]
+Usage: $0 [--client-only|--server-only] [--jobs N] [--skip-client-setup]
 
 Automate local test deployment for TupiTube Desk (client) and TupiTube Server:
 1) build from source
@@ -15,6 +15,8 @@ Options:
   --client-only         Deploy only Desk
   --server-only         Deploy only Server
   --jobs N              Parallel jobs for make (default: detected CPU count)
+	--skip-client-setup   Skip Desk installer dependency setup routine
+												(forwarded as --skip-deps to makeself install.sh)
   --help                Show this help
 
 Environment overrides:
@@ -65,6 +67,7 @@ cpu_count() {
 
 TARGET="both"
 JOBS="$(cpu_count)"
+SKIP_CLIENT_SETUP="0"
 
 while [ $# -gt 0 ]; do
 	case "$1" in
@@ -82,6 +85,10 @@ while [ $# -gt 0 ]; do
 			;;
 		--jobs=*)
 			JOBS="${1#*=}"
+			shift
+			;;
+		--skip-client-setup)
+			SKIP_CLIENT_SETUP="1"
 			shift
 			;;
 		--help|-h)
@@ -179,7 +186,12 @@ deploy_client() {
 
 	log "Desk: reinstalling from generated installer"
 	sudo rm -rf "$DESK_PREFIX"
-	sudo sh "$DESK_RUN" -- --prefix "$DESK_PREFIX"
+	if [ "$SKIP_CLIENT_SETUP" = "1" ]; then
+		log "Desk: setup routine disabled (using --skip-deps)"
+		sudo sh "$DESK_RUN" -- --prefix "$DESK_PREFIX" --skip-deps
+	else
+		sudo sh "$DESK_RUN" -- --prefix "$DESK_PREFIX"
+	fi
 }
 
 deploy_server() {

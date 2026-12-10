@@ -16,9 +16,46 @@ run_as_root() {
 	fi
 }
 
+should_run_apt_update() {
+	if [ "${TUPI_SKIP_APT_UPDATE:-0}" = "1" ]; then
+		return 1
+	fi
+
+	local max_age_hours now stamp mtime age_secs max_age_secs
+	max_age_hours="${TUPI_APT_UPDATE_MAX_AGE_HOURS:-24}"
+
+	if ! [[ "$max_age_hours" =~ ^[0-9]+$ ]]; then
+		max_age_hours=24
+	fi
+
+	stamp="/var/lib/apt/periodic/update-success-stamp"
+	if [ ! -f "$stamp" ]; then
+		return 0
+	fi
+
+	now=$(date +%s)
+	mtime=$(stat -c %Y "$stamp" 2>/dev/null || echo 0)
+	if [ "$mtime" -le 0 ]; then
+		return 0
+	fi
+
+	age_secs=$((now - mtime))
+	max_age_secs=$((max_age_hours * 3600))
+
+	if [ "$age_secs" -ge "$max_age_secs" ]; then
+		return 0
+	fi
+
+	return 1
+}
+
 install_debian() {
 	echo "Detected Debian/Ubuntu system"
-	run_as_root apt-get --assume-yes update
+	if should_run_apt_update; then
+		run_as_root apt-get --assume-yes update
+	else
+		echo "Skipping apt index update (cache is fresh or disabled)"
+	fi
 	run_as_root apt-get --assume-yes install \
 		zlib1g \
 		gstreamer1.0-plugins-bad \
