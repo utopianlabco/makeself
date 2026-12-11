@@ -1,0 +1,115 @@
+TupiTube Testing Environment Install Guide
+=========================================
+
+This guide explains how to install TupiTube Desk (client) first, and then
+TupiTube Server, for a clean testing environment.
+
+Install order is important:
+1) Client (Desk)
+2) Server
+
+
+Prerequisites
+-------------
+- Linux machine
+- sudo privileges
+- Internet access to download installers
+
+
+Download Installers
+-------------------
+Download both files to the same folder (example with curl):
+
+curl -LO https://tupitube.com/tmp/beta/tupitube-desk-0.2.24-linux-x64.run
+curl -LO https://tupitube.com/tmp/beta/tupitube-server-1.0.0-linux-x64.run
+
+Or with wget:
+
+wget https://tupitube.com/tmp/beta/tupitube-desk-0.2.24-linux-x64.run
+wget https://tupitube.com/tmp/beta/tupitube-server-1.0.0-linux-x64.run
+
+
+1) Install Client (Desk)
+------------------------
+Example:
+
+sudo sh ./tupitube-desk-0.2.24-linux-x64.run -- \
+  --prefix /usr/local/tupitube.desk
+
+Notes:
+- This installs Desk under /usr/local/tupitube.desk by default.
+- It also installs bundled runtime dependencies under:
+  /usr/local/tupitube.desk/lib/external
+
+Optional (skip dependency setup routine):
+
+sudo sh ./tupitube-desk-0.2.24-linux-x64.run -- \
+  --prefix /usr/local/tupitube.desk --skip-deps
+
+
+2) Verify Client Install
+------------------------
+Check launcher and external libs:
+
+ls -l /usr/local/tupitube.desk/bin/tupitube.desk
+ls -l /usr/local/tupitube.desk/lib/external
+
+Run client:
+
+/usr/local/tupitube.desk/bin/tupitube.desk
+
+
+3) Install Server
+-----------------
+Example:
+
+sudo sh ./tupitube-server-1.0.0-linux-x64.run -- \
+  --prefix /usr/local/tupitube.server --with-tupitube /usr/local/tupitube.desk
+
+Notes:
+- Server installer now bundles external runtime libs in:
+  /usr/local/tupitube.server/lib/external
+- --with-tupitube still points to Desk install for shared runtime paths/plugins.
+
+
+4) Verify Server Install
+------------------------
+Check launcher and binary:
+
+ls -l /usr/local/tupitube.server/bin/tupitube.server
+ls -l /usr/local/tupitube.server/bin/tupitube.server.bin
+
+Check bundled external libs include Qt SQL runtime:
+
+ls -l /usr/local/tupitube.server/lib/external/libQt5Sql.so*
+
+Run server:
+
+/usr/local/tupitube.server/bin/tupitube.server
+
+
+5) Quick Connectivity Test
+--------------------------
+- Start server on machine A.
+- Start client on machine B (or same machine).
+- Open collaborative login dialog in client.
+- Log in with valid credentials for that server.
+
+If credentials are wrong, client should now show authentication failure
+instead of a generic network error.
+
+
+6) Generate Logs
+----------------
+To capture server output in a log file:
+
+/usr/local/tupitube.server/bin/tupitube.server &>> server.log
+
+To capture client output in a log file:
+
+/usr/local/tupitube.desk/bin/tupitube.desk &>> client.log
+
+Notes:
+- The operator &>> appends both stdout and stderr to the log file.
+- Use separate terminal windows for client and server while testing.
+- Stop each process with Ctrl+C.

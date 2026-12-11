@@ -330,6 +330,20 @@ copy_qt_plugin() {
     echo "$src -> $dst" >> "$MANIFEST_FILE"
 }
 
+copy_optional_external_libs() {
+    pattern="$1"
+    found="0"
+
+    for candidate in $pattern; do
+        [ -e "$candidate" ] || continue
+        found="1"
+        copy_external_lib "$candidate"
+        copy_alias_symlinks "$candidate"
+    done
+
+    [ "$found" = "1" ] || true
+}
+
 copy_qt_plugin_required() {
     rel_path="$1"
     src="$QT_PLUGIN_DIR/$rel_path"
@@ -364,7 +378,15 @@ if [ -d "$QT_PLUGIN_DIR" ]; then
     copy_qt_plugin_required "mediaservice/libgstcamerabin.so"
     copy_qt_plugin_required "mediaservice/libgstaudiodecoder.so"
     copy_qt_plugin_required "mediaservice/libQDSLRCamera.so"
+
+    # Optional: include Qt SQL drivers when available.
+    copy_qt_plugin "sqldrivers/libqsqlite.so"
+    copy_qt_plugin "sqldrivers/libqsqlmysql.so"
+    copy_qt_plugin "sqldrivers/libqsqlpsql.so"
 fi
+
+# Always bundle QtSql runtime library if it exists in the configured Qt lib path.
+copy_optional_external_libs "$QT_LIB_DEFAULT/libQt5Sql.so*"
 
 find "$ROOT_DIR" -type f \( -perm -111 -o -name "*.so" -o -name "*.so.*" \) > "$QUEUE_FILE"
 
